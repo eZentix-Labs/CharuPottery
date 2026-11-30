@@ -28,11 +28,12 @@ const accountRoutes = require('./routes/accountRoutes');
 const { transactionsSupported } = require('./utils/withTransaction');
 
 /**
- * CORS allow-list: CLIENT_URL and ADMIN_URL may each contain a
- * comma-separated list of exact origins.
+ * CORS allow-list: exact origins from CLIENT_URL, ADMIN_URL and CORS_ORIGINS
+ * (each may be comma-separated). Keep CLIENT_URL a single origin: it is also
+ * used to build password-reset links.
  */
 function allowedOrigins() {
-  const raw = [process.env.CLIENT_URL, process.env.ADMIN_URL].filter(Boolean).join(',');
+  const raw = [process.env.CLIENT_URL, process.env.ADMIN_URL, process.env.CORS_ORIGINS].filter(Boolean).join(',');
   const list = raw.split(',').map((s) => s.trim().replace(/\/$/, '')).filter(Boolean);
   return list.length ? list : ['http://localhost:3000'];
 }
