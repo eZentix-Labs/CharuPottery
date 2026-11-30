@@ -2,10 +2,12 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
+import { authErrorMessage } from '../api/firebase';
+import GoogleButton from '../components/auth/GoogleButton';
 import './AuthPage.css';
 
 export default function RegisterPage() {
-  const { register } = useAuth();
+  const { registerWithEmail, firebaseEnabled } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [form, setForm] = useState({ name: '', email: location.state?.email || '', phone: '', password: '', confirm: '', whatsappOptIn: false });
@@ -29,14 +31,22 @@ export default function RegisterPage() {
     if (Object.keys(errs).length) { setErrors(errs); return; }
     setLoading(true);
     try {
-      const user = await register(form.name, form.email, form.password, {
+      const email = form.email.trim();
+      const result = await registerWithEmail(form.name.trim(), email, form.password, {
         phone: form.phone ? form.phone.replace(/[\s-]/g, '') : undefined,
         whatsappOptIn: form.whatsappOptIn === true,
       });
-      toast.success(`Welcome, ${user.name}!`);
-      navigate('/');
+      if (result.verificationSent) {
+        navigate('/login', {
+          replace: true,
+          state: { email, notice: `Almost done! We've sent a verification link to ${email}. Open it, then sign in here to finish creating your account.` },
+        });
+      } else {
+        toast.success(`Welcome, ${result.user.name}!`);
+        navigate('/');
+      }
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Registration failed');
+      toast.error(authErrorMessage(err, 'Registration failed'));
     } finally {
       setLoading(false);
     }
@@ -52,7 +62,16 @@ export default function RegisterPage() {
           <h1 className="auth-title display">Create account</h1>
           <p className="auth-sub">Join CHARU — discover handcrafted Indian pottery</p>
         </div>
-        <form onSubmit={handleSubmit} className="auth-form">
+        {firebaseEnabled && (
+          <>
+            <GoogleButton onSignedIn={(user) => { toast.success(`Welcome, ${user.name}!`); navigate('/'); }} />
+            <p className="auth-note" style={{ textAlign: 'center', marginTop: 10 }}>
+              Prefer your mobile number? <Link to="/login" state={{ method: 'phone' }}>Sign in with OTP</Link> and we'll create your account.
+            </p>
+            <div className="auth-divider">or with email</div>
+          </>
+        )}
+        <form onSubmit={handleSubmit} className="auth-form" noValidate>
           <div className="form-group">
             <label className="form-label">Full Name</label>
             <input type="text" className={`form-input${errors.name ? ' error' : ''}`} placeholder="Priya Sharma" value={form.name} onChange={(e) => set('name', e.target.value)} />

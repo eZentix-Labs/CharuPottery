@@ -7,6 +7,51 @@ const sendEmail = require('../utils/sendEmail');
 const mongoose = require('mongoose');
 const Product = require('../models/Product');
 const { sendTokenResponse, generateAccessToken } = require('../utils/generateToken');
+const firebaseAuth = require('../services/firebaseAuth');
+const { audit } = require('../services/audit');
+
+// @desc    Exchange a Firebase ID token (email/password, Google or phone OTP)
+//          for the app session. Links/creates the customer per the rules in
+//          services/firebaseAuth.js.
+// @route   POST /api/v1/auth/firebase   { idToken, name?, phone?, whatsappOptIn? }
+// @access  Public (the Firebase ID token is the credential)
+exports.firebaseSignIn = asyncHandler(async (req, res) => {
+  const decoded = await firebaseAuth.verifyFirebaseIdToken(req.body.idToken);
+  const { user, created, linked } = await firebaseAuth.resolveCustomer(decoded, {
+    name: req.body.name,
+    phone: req.body.phone,
+    whatsappOptIn: req.body.whatsappOptIn === true,
+  });
+  if (linked) {
+    await audit({
+      actor: user,
+      action: 'auth.firebase_identity_linked',
+      entity: 'User',
+      entityId: user._id,
+      after: { provider: decoded.firebase.sign_in_provider, rule: 'verified_email' },
+      req,
+    });
+  }
+  sendTokenResponse(user, created ? 201 : 200, res);
+});
+
+// @desc    Link a freshly verified Firebase identity (e.g. phone via OTP) to
+//          the signed-in customer.
+// @route   POST /api/v1/auth/firebase/link   { idToken }
+// @access  Private (customer)
+exports.firebaseLink = asyncHandler(async (req, res) => {
+  const decoded = await firebaseAuth.verifyFirebaseIdToken(req.body.idToken);
+  const user = await firebaseAuth.linkIdentityToUser(req.user, decoded);
+  await audit({
+    actor: user,
+    action: 'auth.firebase_identity_linked',
+    entity: 'User',
+    entityId: user._id,
+    after: { provider: decoded.firebase.sign_in_provider, rule: 'signed_in_user' },
+    req,
+  });
+  res.status(200).json({ success: true, data: { phone: user.phone, isPhoneVerified: user.isPhoneVerified, providers: (user.firebaseIdentities || []).map((i) => i.provider) } });
+});
 
 // @desc    Register a new user
 // @route   POST /api/v1/auth/register
@@ -62,6 +107,9 @@ exports.login = asyncHandler(async (req, res) => {
 exports.logout = asyncHandler(async (req, res) => {
   // Revoke every refresh token issued so far for this user.
   await User.updateOne({ _id: req.user._id }, { $inc: { tokenVersion: 1 } });
+  // Also end Firebase sessions so a persisted Firebase login on another
+  // device cannot silently sign the customer back in. Best-effort.
+  await firebaseAuth.revokeFirebaseSessions(req.user);
   res.cookie('accessToken', 'none', {
     expires: new Date(Date.now() + 5 * 1000),
     httpOnly: true,
@@ -111,7 +159,15 @@ exports.getMe = asyncHandler(async (req, res) => {
     'wishlist',
     'name price images slug'
   );
-  res.status(200).json({ success: true, data: user });
+  const withPassword = await User.findById(req.user.id).select('+password').lean();
+  const data = user.toObject();
+  // Which sign-in methods this customer has (drives the profile UI). The
+  // password hash itself is never returned.
+  data.authMethods = {
+    firebaseProviders: [...new Set((user.firebaseIdentities || []).map((i) => i.provider))],
+    hasLegacyPassword: !!(withPassword && withPassword.password),
+  };
+  res.status(200).json({ success: true, data });
 });
 
 // @desc    Update current user profile (name, phone, avatar)
@@ -123,6 +179,8 @@ exports.updateProfile = asyncHandler(async (req, res) => {
   allowedFields.forEach((field) => {
     if (req.body[field] !== undefined) updates[field] = req.body[field];
   });
+  // A phone typed into the profile is not OTP-verified.
+  if (updates.phone !== undefined && updates.phone !== req.user.phone) updates.isPhoneVerified = false;
 
   const user = await User.findByIdAndUpdate(req.user.id, updates, {
     new: true,
@@ -243,10 +301,17 @@ exports.toggleWishlist = asyncHandler(async (req, res) => {
 exports.forgotPassword = asyncHandler(async (req, res) => {
   const generic = { success: true, message: 'If an account exists for that email, a reset link has been sent.' };
   const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
-  const user = email ? await User.findOne({ email }) : null;
+  const user = email ? await User.findOne({ email }).select('+password') : null;
 
   // Same response whether or not the account exists (no account enumeration).
   if (!user) {
+    return res.status(200).json(generic);
+  }
+  // Customers with a Firebase email/password login reset it through Firebase
+  // (the storefront calls Firebase directly). This legacy email is only for
+  // accounts that still have a legacy password — never send two reset emails.
+  const hasFirebasePassword = (user.firebaseIdentities || []).some((i) => i.provider === 'password');
+  if (!user.password || hasFirebasePassword) {
     return res.status(200).json(generic);
   }
 

@@ -4,13 +4,16 @@ import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
 import { FiUser, FiLock, FiMapPin, FiPlus, FiTrash2, FiCamera, FiGift, FiBell, FiSliders } from 'react-icons/fi';
+import PhoneOtp from '../components/auth/PhoneOtp';
 import './ProfilePage.css';
+import './AuthPage.css';
 
 const TABS = ['Profile', 'Addresses', 'Prime Collection', 'Notifications', 'Preferences', 'Password'];
 const TAB_ICON = { Profile: FiUser, Addresses: FiMapPin, Password: FiLock, 'Prime Collection': FiGift, Notifications: FiBell, Preferences: FiSliders };
 
 export default function ProfilePage() {
-  const { user, updateUser } = useAuth();
+  const { user, updateUser, firebaseEnabled, linkFirebaseIdentity } = useAuth();
+  const [verifyingPhone, setVerifyingPhone] = useState(false);
   const location = useLocation();
   const [tab, setTab] = useState(TABS.includes(location.state?.tab) ? location.state.tab : 'Profile');
   const [saving, setSaving] = useState(false);
@@ -165,14 +168,39 @@ export default function ProfilePage() {
                   </div>
                   <div className="form-group">
                     <label className="form-label">Email Address</label>
-                    <input className="form-input" value={user?.email} disabled style={{ opacity: 0.6 }} />
+                    <input className="form-input" value={user?.email || ''} placeholder="Not added" disabled style={{ opacity: 0.6 }} />
                   </div>
                   <div className="form-group">
-                    <label className="form-label">Phone Number</label>
-                    <input className="form-input" type="tel" value={profile.phone} onChange={(e) => setProfile({ ...profile, phone: e.target.value })} />
+                    <label className="form-label" htmlFor="profile-phone">Phone Number</label>
+                    <input id="profile-phone" className="form-input" type="tel" value={profile.phone} onChange={(e) => setProfile({ ...profile, phone: e.target.value })} />
+                    {user?.isPhoneVerified && profile.phone === user.phone ? (
+                      <span className="auth-note" style={{ color: 'var(--success)' }}>✓ Verified by OTP</span>
+                    ) : firebaseEnabled && !verifyingPhone ? (
+                      <span className="auth-note">
+                        Not verified.{' '}
+                        <button type="button" className="link-button" onClick={() => setVerifyingPhone(true)}>Verify with OTP</button>
+                        {' '}to also sign in with this number.
+                      </span>
+                    ) : null}
                   </div>
                   <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? 'Saving…' : 'Save Changes'}</button>
                 </form>
+                {verifyingPhone && (
+                  <div style={{ marginTop: 24, maxWidth: 420 }}>
+                    <h3 className="profile-card-title" style={{ fontSize: 18 }}>Verify your mobile number</h3>
+                    <PhoneOtp
+                      initialPhone={profile.phone}
+                      submitLabel="Verify number"
+                      onVerified={async (idToken) => {
+                        const linked = await linkFirebaseIdentity(idToken);
+                        setProfile((p) => ({ ...p, phone: linked.phone }));
+                        setVerifyingPhone(false);
+                        toast.success('Mobile number verified. You can now sign in with OTP.');
+                      }}
+                    />
+                    <button type="button" className="link-button" style={{ marginTop: 8 }} onClick={() => setVerifyingPhone(false)}>Cancel</button>
+                  </div>
+                )}
               </div>
             )}
 
@@ -252,7 +280,23 @@ export default function ProfilePage() {
             {tab === 'Preferences' && <PreferencesTab user={user} updateUser={updateUser} />}
 
             {/* Password tab */}
-            {tab === 'Password' && (
+            {tab === 'Password' && user?.authMethods?.hasLegacyPassword === false && (
+              <div className="profile-card">
+                <h2 className="profile-card-title">Password</h2>
+                {user.authMethods.firebaseProviders.includes('password') ? (
+                  <p className="auth-note">
+                    To change your password, use <Link to="/forgot-password">Forgot password</Link>.
+                    We'll email you a secure link.
+                  </p>
+                ) : (
+                  <p className="auth-note">
+                    You sign in with {user.authMethods.firebaseProviders.includes('google.com') ? 'Google' : 'your mobile number (OTP)'}, so there is no
+                    CHARU password to change.
+                  </p>
+                )}
+              </div>
+            )}
+            {tab === 'Password' && user?.authMethods?.hasLegacyPassword !== false && (
               <div className="profile-card">
                 <h2 className="profile-card-title">Change Password</h2>
                 <form onSubmit={handlePasswordSave} className="profile-form">

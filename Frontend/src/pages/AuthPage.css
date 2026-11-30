@@ -26,3 +26,38 @@
 .auth-switch { text-align: center; font-size: 14px; color: var(--stone); }
 .auth-switch a { color: var(--clay); font-weight: 500; }
 .auth-switch a:hover { text-decoration: underline; }
+
+/* Firebase sign-in options (Google, mobile OTP) */
+.auth-provider-btn {
+  width: 100%; justify-content: center; gap: 10px; padding: 12px; font-size: 14px;
+  background: var(--white); color: var(--ink); border: 1.5px solid var(--line);
+}
+.auth-provider-btn:hover:not(:disabled) { border-color: var(--clay); }
+.auth-divider {
+  display: flex; align-items: center; gap: 12px; margin: 20px 0;
+  font-size: 12px; color: var(--stone-light); text-transform: uppercase; letter-spacing: .08em;
+}
+.auth-divider::before, .auth-divider::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.auth-tabs { display: flex; gap: 4px; padding: 4px; margin-bottom: 20px; border-radius: var(--radius-sm); background: var(--parchment); }
+.auth-tab {
+  flex: 1; padding: 9px 8px; font-size: 13px; border: 0; border-radius: var(--radius-sm);
+  background: transparent; color: var(--stone); cursor: pointer;
+}
+.auth-tab[aria-selected="true"] { background: var(--white); color: var(--ink); font-weight: 500; box-shadow: var(--shadow-sm); }
+.auth-note { font-size: 13px; color: var(--stone); line-height: 1.5; }
+.auth-notice {
+  padding: 14px 16px; margin-bottom: 18px; border-radius: var(--radius-sm);
+  background: var(--parchment); color: var(--ink); font-size: 14px; line-height: 1.5;
+}
+.link-button { background: none; border: 0; padding: 0; color: var(--clay); font: inherit; font-weight: 500; cursor: pointer; }
+.link-button:hover:not(:disabled) { text-decoration: underline; }
+.link-button:disabled { opacity: .5; cursor: default; }
+.phone-input { display: flex; align-items: stretch; }
+.phone-prefix {
+  display: flex; align-items: center; padding: 0 12px; font-size: 14px; color: var(--stone);
+  border: 1.5px solid var(--line); border-right: 0; border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+  background: var(--parchment);
+}
+.phone-input .form-input { border-top-left-radius: 0; border-bottom-left-radius: 0; flex: 1; min-width: 0; }
+.otp-code { letter-spacing: .5em; font-size: 18px; text-align: center; }
+@media (max-width: 480px) { .auth-card { padding: 32px 20px; } }

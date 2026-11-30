@@ -27,7 +27,9 @@ api.interceptors.response.use(
     const original = err.config;
     // Never try token-refresh for auth endpoints themselves (login/register/refresh):
     // a 401 there means bad credentials, not an expired session.
-    const isAuthCall = /\/auth\/(login|register|refresh-token)/.test(original?.url || '');
+    // (`/auth/firebase` is the Firebase sign-in exchange; `/auth/firebase/link` is a
+    // normal protected call and may refresh.)
+    const isAuthCall = /\/auth\/(login|register|refresh-token|firebase(?!\/))/.test(original?.url || '');
     if (err.response?.status === 401 && !original._retry && !isAuthCall) {
       if (isRefreshing) {
         return new Promise((resolve, reject) => {

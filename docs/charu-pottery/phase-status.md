@@ -1,6 +1,6 @@
 # Charu Pottery — Phase Status
 
-_Last updated: 2026-11-24_
+_Last updated: 2026-11-30_
 
 | Phase | Status |
 |---|---|
@@ -75,3 +75,45 @@ _Last updated: 2026-11-24_
 **Git:** no commits, no staging. Backend `main` @ `634e62f`, Frontend `main` @ `870a77e`, with working-tree changes only. The pre-existing approved changes (`Frontend/src/api/axios.js`, Backend dev deps) are preserved.
 
 **Production:** not touched. No deployment, no DB access, no real payments or messages.
+
+## Session 3 log (2026-11-30, re-verification only)
+
+**Repo changes by the owner since session 2:**
+- Backend and Frontend are merged into one root repo (`github.com/eZentix-Labs/CharuPottery`, `main` @ `d73b480`, working tree clean).
+- Commits from 2026-11-25:
+  - deployment audit (`docs/deployment/*`);
+  - lockfiles committed (B3);
+  - `promote-admin.js` (B5);
+  - `Frontend/vercel.json` pointing at `charupottery.onrender.com` (B2 rewrite, B6);
+  - mobile-responsive and About/Contact page changes.
+
+**Re-verified on `d73b480`:**
+- Backend `npx jest --runInBand`: **109/109 pass, 11 suites**. The new suites are `promoteAdmin` and `transactionGuard`.
+- Frontend `CI=true react-scripts build`: compiled successfully. `main` is 123 kB gzip and the admin chunk is 19.4 kB.
+- Read-only `GET https://charupottery.onrender.com/api/v1/health` returned **200** with `database: connected` and `transactions: supported`. So B4 (a replica-set DB) appears resolved in production.
+
+**Not verified, and still open from the deployment audit:**
+- B1: whether custom same-site domains exist; otherwise the refresh cookie fails cross-site.
+- B2: whether a Render persistent disk is attached for uploads.
+- S1: whether the repo is private, since it contains the client PDF.
+- The live UI walkthrough per `docs/deployment/production-verification-checklist.md`.
+
+No production writes, test orders or DB access were made this session.
+
+## Session 4 log (2026-11-30): Firebase Authentication (storefront)
+
+**Found at start:** backend half of a Firebase Auth integration uncommitted in the working tree (Admin SDK config, `services/firebaseAuth.js`, `/auth/firebase` + `/auth/firebase/link`, User model partial indexes, index-migration script, 3 test suites, `firebase-admin` dep). Frontend had only the `firebase` dep and `REACT_APP_FIREBASE_*` in the git-ignored `.env`.
+
+**Done this session:** storefront side. See `firebase-auth.md` for the design, config and limits.
+- New: `Frontend/src/api/firebase.js`, `components/auth/PhoneOtp.js`, `components/auth/GoogleButton.js`, `docs/charu-pottery/firebase-auth.md`.
+- Changed: `AuthContext.js`, `LoginPage.js`, `RegisterPage.js`, `ForgotPasswordPage.js`, `ProfilePage.js`, `AuthPage.css`, `api/axios.js`, `Frontend/.env.example`.
+
+**Results:**
+- Backend Jest: **140/140, 14 suites**.
+- Frontend `CI=true` build: compiled. Main bundle 128.1 kB gzip (+5 kB).
+- Local API smoke: legacy login OK; Firebase endpoints 503 without a credential (by design).
+- **Not run:** real Firebase sign-ins, because there is no local service-account credential and no real accounts or SMS were created. Browser walkthrough also not run, because the Chrome extension was not connected.
+
+**Open owner actions:** Firebase console providers and authorized domains; Blaze plan for SMS; Render Firebase credential; Vercel `REACT_APP_FIREBASE_*`; production index migration (approval + backup).
+
+No commits, pushes, deploys or production access.
