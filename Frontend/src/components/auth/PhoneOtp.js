@@ -9,7 +9,7 @@ const RESEND_SECONDS = 30;
  * whether that token signs in (POST /auth/firebase) or links (…/firebase/link).
  * onVerified may throw — its message is shown here.
  */
-export default function PhoneOtp({ submitLabel = 'Verify & continue', initialPhone = '', onVerified }) {
+export default function PhoneOtp({ submitLabel = 'Verify & continue', initialPhone = '', onVerified, beforeSend }) {
   const [step, setStep] = useState('phone'); // phone | code
   const [phone, setPhone] = useState(initialPhone.replace(/^\+91/, ''));
   const [code, setCode] = useState('');
@@ -41,6 +41,9 @@ export default function PhoneOtp({ submitLabel = 'Verify & continue', initialPho
     if (!e164) { setError('Please enter a valid 10-digit Indian mobile number.'); return; }
     setBusy(true);
     try {
+      // Optional gate (admin sign-in): the server must approve this number
+      // BEFORE Firebase sends an SMS. A throw here stops the send.
+      if (beforeSend) await beforeSend(e164);
       const { auth, sdk } = await loadFirebaseAuth();
       if (!verifier.current) {
         // A fresh element each time: a cleared verifier cannot reuse its container.

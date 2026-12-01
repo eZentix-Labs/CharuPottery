@@ -6,8 +6,10 @@ const ApiError = require('../utils/ApiError');
 const sendEmail = require('../utils/sendEmail');
 const mongoose = require('mongoose');
 const Product = require('../models/Product');
-const { sendTokenResponse, generateAccessToken } = require('../utils/generateToken');
+const { sendTokenResponse, generateAccessToken, newAdminSession } = require('../utils/generateToken');
 const firebaseAuth = require('../services/firebaseAuth');
+const adminPhoneAuth = require('../services/adminPhoneAuth');
+const { getAdminAuthMode, phoneLoginEnabled } = require('../config/adminAuth');
 const { audit } = require('../services/audit');
 
 // @desc    Exchange a Firebase ID token (email/password, Google or phone OTP)
@@ -98,7 +100,39 @@ exports.login = asyncHandler(async (req, res) => {
     throw new ApiError('This account has been deactivated. Contact support.', 403);
   }
 
+  // Phone-only admin mode: an admin's password alone must never open a session.
+  if (user.role === 'admin' && getAdminAuthMode() === 'phone') {
+    throw new ApiError('Admin sign-in requires phone verification.', 403, { code: 'ADMIN_PHONE_REQUIRED' });
+  }
+
   sendTokenResponse(user, 200, res);
+});
+
+// @desc    Public, non-sensitive admin sign-in mode so the admin page can pick
+//          its form. Never returns the configured phone number.
+// @route   GET /api/v1/auth/admin/mode
+// @access  Public
+exports.adminAuthMode = (req, res) => {
+  res.status(200).json({ success: true, mode: getAdminAuthMode(), phoneEnabled: phoneLoginEnabled() });
+};
+
+// @desc    May an OTP be requested for this number? (checked BEFORE Firebase
+//          sends an SMS). Same generic answer for every ineligible number.
+// @route   POST /api/v1/auth/admin/phone/eligibility   { phone }
+// @access  Public, strictly rate limited
+exports.adminPhoneEligibility = asyncHandler(async (req, res) => {
+  adminPhoneAuth.assertEligible(req.body && req.body.phone);
+  res.status(200).json({ success: true, eligible: true });
+});
+
+// @desc    Exchange a verified Firebase phone ID token for an admin session
+//          (12-hour absolute lifetime). Never creates or links users.
+// @route   POST /api/v1/auth/admin/phone/login   { idToken }
+// @access  Public (the Firebase ID token is the credential), strictly rate limited
+exports.adminPhoneLogin = asyncHandler(async (req, res) => {
+  const user = await adminPhoneAuth.verifyAdminPhoneLogin(req.body && req.body.idToken);
+  await audit({ actor: user, action: 'auth.admin_phone_login', entity: 'User', entityId: user._id, req });
+  sendTokenResponse(user, 200, res, newAdminSession('phone'));
 });
 
 // @desc    Logout user / clear cookies
@@ -147,7 +181,21 @@ exports.refreshToken = asyncHandler(async (req, res) => {
     throw new ApiError('Session has ended. Please log in again.', 401);
   }
 
-  const accessToken = generateAccessToken(user._id);
+  // Admin sessions (non-legacy mode): the absolute expiry is carried over from
+  // the original sign-in, never extended, and must still satisfy the policy.
+  let session;
+  if (user.role === 'admin' && getAdminAuthMode() !== 'legacy') {
+    const now = Math.floor(Date.now() / 1000);
+    if (!decoded.asx || decoded.asx <= now) {
+      throw new ApiError('Admin session has expired. Please sign in again.', 401, { code: 'ADMIN_SESSION_EXPIRED' });
+    }
+    if (getAdminAuthMode() === 'phone' && decoded.amr !== 'phone') {
+      throw new ApiError('Admin access requires phone verification.', 403, { code: 'ADMIN_PHONE_REQUIRED' });
+    }
+    session = { amr: decoded.amr, asx: decoded.asx };
+  }
+
+  const accessToken = generateAccessToken(user._id, session);
   res.status(200).json({ success: true, accessToken });
 });
 

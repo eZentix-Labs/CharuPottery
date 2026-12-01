@@ -2,6 +2,24 @@ const jwt = require('jsonwebtoken');
 const asyncHandler = require('express-async-handler');
 const ApiError = require('../utils/ApiError');
 const User = require('../models/User');
+const { getAdminAuthMode } = require('../config/adminAuth');
+
+/**
+ * Admin session policy (ADMIN_AUTH_MODE != legacy). Returns '' when the token
+ * is acceptable for this user, otherwise a reason code. Customers are never
+ * affected. In `legacy` mode nothing changes.
+ *   - an admin token must carry the absolute-expiry claim (older, long-lived
+ *     tokens issued before the mode was switched are refused);
+ *   - in `phone` mode the admin must have signed in with the phone OTP.
+ */
+function adminSessionProblem(user, decoded) {
+  const mode = getAdminAuthMode();
+  if (mode === 'legacy' || !user || user.role !== 'admin') return '';
+  const now = Math.floor(Date.now() / 1000);
+  if (!decoded || !decoded.asx || decoded.asx <= now) return 'ADMIN_SESSION_EXPIRED';
+  if (mode === 'phone' && decoded.amr !== 'phone') return 'ADMIN_PHONE_REQUIRED';
+  return '';
+}
 
 // Protect routes — verifies JWT and attaches user to req
 exports.protect = asyncHandler(async (req, res, next) => {
@@ -33,7 +51,15 @@ exports.protect = asyncHandler(async (req, res, next) => {
   if (!user.isActive) {
     throw new ApiError('This account has been deactivated.', 403);
   }
+  const problem = adminSessionProblem(user, decoded);
+  if (problem === 'ADMIN_SESSION_EXPIRED') {
+    throw new ApiError('Admin session has expired. Please sign in again.', 401, { code: problem });
+  }
+  if (problem) {
+    throw new ApiError('Admin access requires phone verification.', 403, { code: problem });
+  }
   req.user = user;
+  req.auth = { amr: decoded.amr, asx: decoded.asx };
   next();
 });
 
@@ -42,9 +68,13 @@ exports.authorize = (...roles) => {
   return (req, res, next) => {
     if (!req.user || !roles.includes(req.user.role)) {
       throw new ApiError(
-        `Role '${req.user.role}' is not permitted to access this resource.`,
+        `Role '${req.user && req.user.role}' is not permitted to access this resource.`,
         403
       );
+    }
+    // Defence in depth: re-check the admin session policy on every admin route.
+    if (roles.includes('admin') && req.user.role === 'admin' && adminSessionProblem(req.user, req.auth)) {
+      throw new ApiError('Admin session is not valid for this resource. Please sign in again.', 403, { code: 'ADMIN_SESSION_INVALID' });
     }
     next();
   };
@@ -66,7 +96,8 @@ exports.optionalAuth = asyncHandler(async (req, res, next) => {
     try {
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
       const user = await User.findById(decoded.id);
-      req.user = user && user.isActive ? user : null;
+      req.user = user && user.isActive && !adminSessionProblem(user, decoded) ? user : null;
+      if (req.user) req.auth = { amr: decoded.amr, asx: decoded.asx };
     } catch (error) {
       req.user = null;
     }

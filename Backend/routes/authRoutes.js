@@ -27,6 +27,32 @@ const firebaseLimiter = rateLimit({
 router.post('/firebase', firebaseLimiter, c.firebaseSignIn);
 router.post('/firebase/link', firebaseLimiter, protect, c.firebaseLink);
 
+// Admin phone OTP. Eligibility is checked before Firebase sends any SMS, so
+// these limits are what stop SMS abuse through our UI: a per-IP limit plus a
+// global one (a spray from many IPs still cannot exceed it). Firebase's own
+// SMS quota / App Check remain the backstop for direct Firebase calls.
+// ADMIN_OTP_LIMIT_OVERRIDE exists only so tests can exercise the limiters.
+const noTestLimit = (n) => (process.env.ADMIN_OTP_LIMIT_OVERRIDE ? Number(process.env.ADMIN_OTP_LIMIT_OVERRIDE) : process.env.NODE_ENV === 'test' ? 100000 : n);
+const adminOtpIpLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: noTestLimit(5),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many attempts. Please try again later.' },
+});
+const adminOtpGlobalLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: noTestLimit(20),
+  keyGenerator: () => 'admin-otp-global',
+  skipFailedRequests: true, // only eligible (SMS-triggering) checks count, so strangers cannot use it to lock the admin out
+  standardHeaders: false,
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many attempts. Please try again later.' },
+});
+router.get('/admin/mode', c.adminAuthMode);
+router.post('/admin/phone/eligibility', adminOtpGlobalLimiter, adminOtpIpLimiter, c.adminPhoneEligibility);
+router.post('/admin/phone/login', adminOtpIpLimiter, c.adminPhoneLogin);
+
 router.post('/register', authLimiter, registerValidation, validate, c.register);
 router.post('/login', authLimiter, loginValidation, validate, c.login);
 router.post('/logout', protect, c.logout);

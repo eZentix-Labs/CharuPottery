@@ -72,6 +72,16 @@ export function AuthProvider({ children }) {
     }
   };
 
+  /** Admin phone-OTP sign-in: exchanges a verified Firebase phone token for the 12-hour admin session. */
+  const signInAdminWithPhoneToken = async (idToken) => {
+    try {
+      const { data } = await api.post('/auth/admin/phone/login', { idToken });
+      return startSession(data);
+    } finally {
+      firebaseSignOut(); // local Firebase session only; nothing is revoked server-side
+    }
+  };
+
   /**
    * Storefront email/password sign-in. Firebase first; if Firebase does not
    * know the email/password, the legacy API is tried (pre-Firebase accounts).
@@ -181,7 +191,7 @@ export function AuthProvider({ children }) {
       value={{
         user, loading, login, register, logout, updateUser, fetchMe,
         firebaseEnabled, loginWithEmail, registerWithEmail, loginWithGoogle,
-        signInWithFirebaseToken, linkFirebaseIdentity, requestPasswordReset,
+        signInWithFirebaseToken, signInAdminWithPhoneToken, linkFirebaseIdentity, requestPasswordReset,
       }}
     >
       {children}
