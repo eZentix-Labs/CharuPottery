@@ -95,7 +95,7 @@ const BRAND = {
   about: 'Charu Pottery is a small family workshop making handmade clay pieces for everyday Indian homes. (Demo text — replace with the real story.)',
   story: 'It began with a single potter’s wheel in our courtyard. Today a small team of artisans throws, trims, glazes and fires every piece by hand.\n\nWe use local clay, fire in small batches and keep our designs simple so that the material speaks for itself. (Demo text.)',
   founders: [
-    { name: 'Founder Name', role: 'Founder & Master Potter', bio: 'Has worked with clay for over twenty years and still throws every vase personally. (Demo profile.)', photo: IMG(P.wheel, 300) },
+    { name: 'Dolon Dutta', role: 'Founder', bio: 'Founder of Charu Pottery. (Demo bio — replace with the real one.)', photo: IMG(P.wheel, 300) },
     { name: 'Co-Founder Name', role: 'Co-Founder & Glaze Designer', bio: 'Develops our glaze recipes and looks after the studio and customers. (Demo profile.)', photo: IMG(P.studio, 300) },
   ],
   workshop: { name: 'Charu Pottery Workshop (demo)', address: 'Workshop address goes here', city: 'Your City', hours: 'Mon–Sat, 10 am – 6 pm', phone: '', email: '', mapUrl: 'https://maps.google.com', visitingInfo: 'Visits by appointment. Watch a demonstration on the wheel and pick pieces straight from the shelves.' },

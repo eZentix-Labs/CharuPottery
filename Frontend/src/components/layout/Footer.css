@@ -15,6 +15,7 @@
 .footer-logo-text { font-size: 24px; font-weight: 700; letter-spacing: 0.14em; color: #F6E8DC; }
 .footer-logo-tag { font-size: 9px; letter-spacing: 0.28em; text-transform: uppercase; color: var(--clay-light); }
 .footer-tagline { font-size: 13.5px; line-height: 1.75; margin-top: 16px; max-width: 300px; }
+.footer-founder { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; margin-top: 10px; opacity: .85; }
 
 .footer-social { display: flex; gap: 10px; margin-top: 20px; }
 .footer-social a {

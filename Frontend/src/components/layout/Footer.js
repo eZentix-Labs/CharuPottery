@@ -46,6 +46,7 @@ export default function Footer() {
           <p className="footer-tagline">
             {brand?.tagline || 'Crafting handmade clay art for over two decades. Every piece carries the soul of Indian pottery traditions, shaped by experienced hands.'}
           </p>
+          <p className="footer-founder">Founded by Dolon Dutta</p>
           {socials.length > 0 && (
             <div className="footer-social">
               {socials.map(([k, url]) => {

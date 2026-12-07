@@ -65,11 +65,15 @@ const WORKSHOP_FALLBACK = {
   visitingInfo: 'Walk-ins are welcome during working hours. Come and watch a piece being made.',
 };
 
+// Used only when Admin → Brand has no founders yet. Name confirmed by the
+// client; role/bio/photo can be added later from Admin → Brand content.
+const FOUNDERS_FALLBACK = [{ name: 'Dolon Dutta', role: 'Founder' }];
+
 export default function AboutPage() {
   const brand = useBrand() || {};
   useReveal([brand.story, (brand.founders || []).length]);
 
-  const founders = brand.founders || [];
+  const founders = brand.founders?.length ? brand.founders : FOUNDERS_FALLBACK;
   const hasWorkshop = brand.workshop && (brand.workshop.address || brand.workshop.name);
   const w = hasWorkshop ? brand.workshop : WORKSHOP_FALLBACK;
   const title = brand.tagline || 'Made by hand. Meant for yours.';
@@ -149,7 +153,7 @@ export default function AboutPage() {
         </div>
       </section>
 
-      {/* ── Founders (admin) ─────────────────────────────────── */}
+      {/* ── Founders (admin, else fallback) ──────────────────── */}
       {founders.length > 0 && (
         <section className="ab-founders container" aria-labelledby="founders-h">
           <p className="ab-eyebrow reveal">The people</p>
