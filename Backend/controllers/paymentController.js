@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const asyncHandler = require('express-async-handler');
 const Order = require('../models/Order');
 const PaymentTransaction = require('../models/PaymentTransaction');
 const { enabledMethods } = require('../config/payments');
@@ -26,8 +27,13 @@ exports.getMethods = (req, res) => {
  *    the PhonePe status API before changing anything.
  * 4. On a processing error, forget the dedupe record and return 500 so the
  *    provider retries.
+ *
+ * Wrapped in asyncHandler: any unexpected error (e.g. a database outage before
+ * the dedupe record exists) goes to the error middleware as a 500, so the
+ * provider retries. It must never become an unhandledRejection, which shuts
+ * the server down (server.js).
  */
-exports.phonepeCallback = async (req, res) => {
+exports.phonepeCallback = asyncHandler(async (req, res) => {
   const provider = getOnlineProvider('PHONEPE');
   if (!provider) return res.status(404).json({ success: false, message: 'Not found' });
 
@@ -81,4 +87,4 @@ exports.phonepeCallback = async (req, res) => {
     logger.error('phonepe.callback_processing_failed', { orderId: String(order._id), err: err.message });
     return res.status(500).json({ success: false, message: 'Processing failed; please retry.' });
   }
-};
+});

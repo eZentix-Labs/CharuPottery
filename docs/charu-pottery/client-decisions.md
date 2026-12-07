@@ -47,6 +47,7 @@ The owner's brief **replaces D3 (Stripe)**. These items are now settled by the o
 | ID | Decision | Status |
 |---|---|---|
 | D3′ | **Cash on Delivery is the only active payment method.** PhonePe Standard Checkout is prepared but **disabled** until merchant approval and credentials. The final architecture must not depend on Stripe | APPROVED (owner brief) |
+| DEC-20 | **PhonePe credentials (2026-12-07).** The owner supplied **live production** keys. They were verified against PhonePe's production token API (accepted) and rejected by sandbox. They are stored only in the git-ignored `Backend/.env`, with `PHONEPE_ENABLED=false`. SDK `@phonepe-pg/pg-sdk-node@2.0.5` installed (pinned) | Owner chose: **get sandbox (Test Mode) keys first**, test fully, then switch to the live keys. Sandbox keys received and verified (sandbox token 200). They are active locally with `PHONEPE_ENABLED=true`, `PHONEPE_ENV=sandbox`. Live keys are parked as `PHONEPE_LIVE_*`. Smoke test passed: ₹1 sandbox `pay()` returned a redirect URL and `getStatus` returned PENDING. Target live site: www.charupottery.com (API charupottery.onrender.com) | APPROVED. Sandbox active locally. Live go-live pending |
 | DEC-01a / DEC-01b / DEC-19 | Stripe account questions | OBSOLETE (Stripe no longer used) |
 | DEC-02 | COD kept. UPI/Stripe fake options removed | APPROVED, implemented |
 | DEC-03 | 30-minute reservation for **unpaid online** payments only | APPROVED, implemented (PhonePe path) |

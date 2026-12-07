@@ -1,6 +1,10 @@
 # PhonePe Payment Gateway — activation guide
 
-**Status:** implemented and tested against a mocked SDK. **Disabled.** No merchant account approval or credentials are available yet. No real or sandbox transaction has been made.
+**Status (2026-12-07):** implemented and tested against a mocked SDK. **Disabled.** No real or sandbox transaction has been made yet.
+
+- **Live production** credentials have been received. The production token API accepted them. They are stored only in the git-ignored `Backend/.env`, together with a generated webhook username/password. `PHONEPE_ENABLED=false`, `PHONEPE_PRODUCTION_APPROVED=false`.
+- SDK installed: `@phonepe-pg/pg-sdk-node@2.0.5` (pinned, exact). Its `StandardCheckoutClient` exposes `pay`, `getOrderStatus`, `refund`, `getRefundStatus(merchantRefundId)` and `validateCallback`, matching `phonepeProvider.js`.
+- **Next step:** the owner provides **sandbox** (Test Mode) keys. Test steps 2–6 below with them. Then switch back to the live keys for step 7.
 
 ## What is already built
 
@@ -54,8 +58,33 @@ Never put these in code, docs, chat or tickets. Use the hosting provider's secre
 6. Review the `PaymentTransaction` rows and the admin order history for each test.
 7. For production: switch to production credentials, `PHONEPE_ENV=production`, `PHONEPE_PRODUCTION_APPROVED=true`, deploy, and make one small real order and refund with the owner present.
 
+## Production readiness audit (2026-12-07)
+
+Read-only audit of the full PhonePe path, plus one fix:
+
+- **Fixed:** the webhook handler (`paymentController.phonepeCallback`) was the only async route not wrapped in `asyncHandler`. A database error before the dedupe record was written became an `unhandledRejection`, and `server.js` shuts the process down on that. Now it returns 500 and PhonePe retries. A new test covers this; with the old code it hangs.
+- **Added tests:** a customer return and a webhook confirming the same payment at once are applied exactly once (one COMMIT, one PAID). In production mode a missing live secret hides PhonePe and keeps COD.
+- **Verified, no change needed:** PAID only after the server-side `getOrderStatus` call, with amount and provider order id checks. Callbacks are verified with the SDK and deduplicated by a unique `eventKey`. Refunds are admin-only, claimed atomically and retried only after checking the previous attempt. COD flow unchanged. No secrets in source or frontend. Live keys accept `client_version=1` (production token API 200). Test keys are rejected by production (404).
+- **Open risks (accepted, not changed):**
+  - If PhonePe is disabled while orders are `AwaitingPayment`, the sweeper expires them without asking PhonePe, and the webhook returns 404. Don't disable PhonePe on a live server with orders awaiting payment. If you must, reconcile those orders first.
+  - Render free instances sleep. A webhook during a cold start may time out. PhonePe retries, and the customer's return to the site plus the sweeper both re-check status.
+  - The sandbox-in-production guard depends on Render setting `NODE_ENV=production`.
+
+## Go-live checklist (owner-approved steps only)
+
+1. **Code:** commit and push the PhonePe changes (`Backend/package.json`, `package-lock.json`, `controllers/paymentController.js`, tests, docs). Never commit `Backend/.env`.
+2. **Render deploy:** confirm the build runs `npm install` (or `npm ci`) in `Backend/` so `@phonepe-pg/pg-sdk-node@2.0.5` is installed. Check the deploy log.
+3. **PhonePe dashboard (live mode):** regenerate the live client secret (the old one was shared in chat). Configure the webhook:
+   - URL: `https://charupottery.onrender.com/api/v1/payments/phonepe/callback`
+   - Username / password: a new pair for production (not the sandbox pair)
+   - Events: checkout order completed, checkout order failed, refund accepted, refund completed, refund failed
+4. **Render environment** (Settings → Environment on the backend service):
+   `NODE_ENV=production`, `PHONEPE_ENABLED=true`, `PHONEPE_ENV=production`, `PHONEPE_CLIENT_ID`, `PHONEPE_CLIENT_SECRET` (new), `PHONEPE_CLIENT_VERSION=1`, `PHONEPE_CALLBACK_USERNAME`, `PHONEPE_CALLBACK_PASSWORD`, `PUBLIC_STOREFRONT_URL=https://www.charupottery.com`, `PHONEPE_PRODUCTION_APPROVED=true`, `COD_ENABLED=true`. Check that `CLIENT_URL` / `CORS_ORIGINS` already include `https://www.charupottery.com` and `https://charupottery.com`.
+5. **Smoke check:** `GET https://charupottery.onrender.com/api/v1/payments/methods` lists COD and PhonePe.
+6. **One real order** (₹1–10, owner present): pay with PhonePe and confirm the order becomes `Pending` / `PAID` in admin. Then cancel it and confirm `REFUND_PENDING` → `REFUNDED`. Check the `PaymentTransaction` rows.
+7. **Rollback:** set `PHONEPE_ENABLED=false` on Render (COD keeps working). First reconcile any orders still `AwaitingPayment` (see the open risks).
+
 ## Not done / out of scope until approval
 
-- The SDK is not installed, so there is no network code path in this repository today.
-- No real or sandbox transactions.
+- No real transactions. Only one ₹1 sandbox `pay()` + `getOrderStatus` smoke call (2026-12-07).
 - Partial refunds are not supported. Refunds are full order amount only.

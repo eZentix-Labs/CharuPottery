@@ -97,6 +97,12 @@ describe('PhonePe disabled (default, no credentials)', () => {
       expect(phonepeConfig().disabledReason).toMatch(/PHONEPE_PRODUCTION_APPROVED/);
       process.env.PHONEPE_PRODUCTION_APPROVED = 'true';
       expect(phonepeConfig().enabled).toBe(true);
+      expect(enabledMethods()).toEqual(['COD', 'PHONEPE']);
+      // A missing live secret in production fails safe: PhonePe hidden, COD still offered.
+      delete process.env.PHONEPE_CLIENT_SECRET;
+      expect(phonepeConfig().enabled).toBe(false);
+      expect(phonepeConfig().disabledReason).toMatch(/clientSecret/);
+      expect(enabledMethods()).toEqual(['COD']);
     } finally {
       process.env.NODE_ENV = prevEnv;
       delete process.env.PHONEPE_PRODUCTION_APPROVED;
@@ -248,6 +254,42 @@ describe('PhonePe callbacks', () => {
     fake.state.failStatus = false;
     expect((await callback(body)).status).toBe(200);
     expect((await Order.findById(order._id)).payment.status).toBe('PAID');
+  });
+
+  test('database error before dedupe → 500 (provider retries), no unhandled rejection, retry succeeds', async () => {
+    const { order, moid } = await setupOrder();
+    fake.complete(moid);
+    const body = { type: 'CHECKOUT_ORDER_COMPLETED', payload: { originalMerchantOrderId: moid, state: 'COMPLETED', amount: order.payment.amountPaise } };
+    const spy = jest.spyOn(Order, 'findOne').mockImplementationOnce(() => { throw new Error('db down'); });
+    try {
+      const r = await callback(body);
+      expect(r.status).toBe(500);
+    } finally {
+      spy.mockRestore();
+    }
+    expect((await Order.findById(order._id)).payment.status).toBe('PAYMENT_PENDING');
+    expect(await PaymentTransaction.countDocuments({ order: order._id, kind: 'CALLBACK' })).toBe(0);
+    expect((await callback(body)).status).toBe(200);
+    expect((await Order.findById(order._id)).payment.status).toBe('PAID');
+  });
+
+  test('customer return and webhook confirming the same payment at once → paid exactly once', async () => {
+    const { auth, order, moid, p } = await setupOrder({ stock: 3, qty: 1 });
+    fake.complete(moid);
+    const body = { type: 'CHECKOUT_ORDER_COMPLETED', payload: { originalMerchantOrderId: moid, state: 'COMPLETED', amount: order.payment.amountPaise } };
+    const results = await Promise.all([
+      request(app).post(`/api/v1/orders/${order._id}/payment/verify`).set(auth),
+      callback(body),
+      request(app).post(`/api/v1/orders/${order._id}/payment/verify`).set(auth),
+      callback(body),
+    ]);
+    for (const r of results) expect(r.status).toBe(200);
+    const o = await Order.findById(order._id);
+    expect(o.payment.status).toBe('PAID');
+    expect(o.statusHistory.filter((h) => /Payment confirmed/.test(h.note || '')).length).toBe(1);
+    expect(await InventoryMovement.countDocuments({ order: order._id, type: 'COMMIT' })).toBe(1);
+    expect(await PaymentTransaction.countDocuments({ order: order._id, kind: 'STATUS_CHECK', outcome: 'COMPLETED' })).toBe(1);
+    expect(await ledgerBalance(p._id)).toBe(2);
   });
 });
 
