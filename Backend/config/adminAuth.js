@@ -63,6 +63,17 @@ function phoneVariants(e164) {
   return e164 ? [e164, e164.slice(3)] : [];
 }
 
+/**
+ * Anchored regex matching the SAME 10-digit number however it was typed into
+ * the user's profile: +919876543210, 919876543210, 09876543210, 9876543210,
+ * "+91 98765 43210", "98765-43210". Built only from digits (no injection).
+ */
+function phoneMatchRegex(e164) {
+  if (!e164) return null;
+  const digits = e164.slice(3).split('').join('[\\s-]*');
+  return new RegExp(`^\\s*(?:\\+?\\s*91|0)?[\\s-]*${digits}\\s*$`);
+}
+
 module.exports = {
   MODES,
   ADMIN_SESSION_MAX_SECONDS,
@@ -73,4 +84,5 @@ module.exports = {
   phoneLoginEnabled,
   isConfiguredAdminPhone,
   phoneVariants,
+  phoneMatchRegex,
 };

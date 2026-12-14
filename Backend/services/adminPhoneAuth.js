@@ -52,8 +52,8 @@ async function verifyAdminPhoneLogin(idToken) {
     throw FAILED();
   }
 
-  const variants = cfg.phoneVariants(cfg.getConfiguredAdminPhone());
-  const admins = await User.find({ role: 'admin', isActive: true, phone: { $in: variants } }).limit(2);
+  const phoneRe = cfg.phoneMatchRegex(cfg.getConfiguredAdminPhone());
+  const admins = await User.find({ role: 'admin', isActive: true, phone: phoneRe }).limit(2);
   if (admins.length !== 1) {
     logger.warn('admin.phone_login_rejected', { reason: admins.length === 0 ? 'no_admin' : 'ambiguous' });
     throw FAILED();

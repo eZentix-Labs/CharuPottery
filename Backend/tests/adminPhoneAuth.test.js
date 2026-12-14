@@ -144,6 +144,21 @@ describe('admin phone sign-in', () => {
     expect((await phoneLogin(phoneToken('u', ADMIN_PHONE))).status).toBe(200);
   });
 
+  test.each([
+    ['91 prefix without +', (d) => `91${d}`],
+    ['leading 0', (d) => `0${d}`],
+    ['spaces', (d) => `+91 ${d.slice(0, 5)} ${d.slice(5)}`],
+    ['dash', (d) => `${d.slice(0, 5)}-${d.slice(5)}`],
+  ])('stored admin phone in another format still matches (%s)', async (_label, fmt) => {
+    await makeAdmin({ phone: fmt(ADMIN_DIGITS) });
+    expect((await phoneLogin(phoneToken('u', ADMIN_PHONE))).status).toBe(200);
+  });
+
+  test('an admin whose stored phone merely contains the number is not matched', async () => {
+    await makeAdmin({ phone: `1${ADMIN_DIGITS}` });
+    expect((await phoneLogin(phoneToken('u', ADMIN_PHONE))).status).toBe(401);
+  });
+
   test('wrong number, wrong provider, stale or future auth_time and forged tokens are all refused alike', async () => {
     await makeAdmin();
     const bad = [
