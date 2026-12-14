@@ -33,9 +33,22 @@ router.post('/firebase/link', firebaseLimiter, protect, c.firebaseLink);
 // SMS quota / App Check remain the backstop for direct Firebase calls.
 // ADMIN_OTP_LIMIT_OVERRIDE exists only so tests can exercise the limiters.
 const noTestLimit = (n) => (process.env.ADMIN_OTP_LIMIT_OVERRIDE ? Number(process.env.ADMIN_OTP_LIMIT_OVERRIDE) : process.env.NODE_ENV === 'test' ? 100000 : n);
+// Separate limiter instances (separate counters) per endpoint: a single
+// sign-in hits eligibility AND login, so a shared counter locked the admin out
+// after ~2 genuine attempts.
 const adminOtpIpLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: noTestLimit(5),
+  max: noTestLimit(10),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many attempts. Please try again later.' },
+});
+// The login exchange needs a Firebase-verified ID token (no SMS is sent here),
+// so only failed exchanges count toward the limit.
+const adminPhoneLoginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: noTestLimit(10),
+  skipSuccessfulRequests: true,
   standardHeaders: true,
   legacyHeaders: false,
   message: { success: false, message: 'Too many attempts. Please try again later.' },
@@ -51,7 +64,7 @@ const adminOtpGlobalLimiter = rateLimit({
 });
 router.get('/admin/mode', c.adminAuthMode);
 router.post('/admin/phone/eligibility', adminOtpGlobalLimiter, adminOtpIpLimiter, c.adminPhoneEligibility);
-router.post('/admin/phone/login', adminOtpIpLimiter, c.adminPhoneLogin);
+router.post('/admin/phone/login', adminPhoneLoginLimiter, c.adminPhoneLogin);
 
 router.post('/register', authLimiter, registerValidation, validate, c.register);
 router.post('/login', authLimiter, loginValidation, validate, c.login);
