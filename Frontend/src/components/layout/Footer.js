@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { authState } from '../../utils/authRedirect';
 import { FiInstagram, FiFacebook, FiYoutube, FiTwitter, FiSend, FiLinkedin, FiMessageCircle } from 'react-icons/fi';
 import toast from 'react-hot-toast';
 import { PotMark } from './Navbar';
@@ -15,13 +16,14 @@ export default function Footer() {
   const brand = useBrand();
   const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const socials = Object.entries(brand?.social || {}).filter(([, url]) => url);
 
   // Real opt-in only: logged-in customers record email consent on their
   // account; visitors are sent to registration (nothing is stored silently).
   const handleSubscribe = async (e) => {
     e.preventDefault();
-    if (!user) { navigate('/register', { state: { email } }); return; }
+    if (!user) { navigate('/register', { state: { ...authState(location), email } }); return; }
     try {
       await api.put('/account/consent', { email: true });
       toast.success('You will receive our updates by email. You can opt out from your profile.');

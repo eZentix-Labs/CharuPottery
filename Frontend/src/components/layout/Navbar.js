@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { FiShoppingBag, FiHeart, FiUser, FiMenu, FiX, FiSearch, FiLogOut, FiPackage, FiSettings, FiHome, FiGrid, FiBell } from 'react-icons/fi';
 import api from '../../api/axios';
+import { authState } from '../../utils/authRedirect';
 import './Navbar.css';
 
 const MESSAGES = [
@@ -36,7 +37,8 @@ export default function Navbar() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [msgIndex, setMsgIndex] = useState(0);
   const [unread, setUnread] = useState(0);
-  const { pathname } = useLocation();
+  const location = useLocation();
+  const { pathname } = location;
 
   // Unread website notifications (offers, order updates); refreshed on navigation.
   useEffect(() => {
@@ -146,7 +148,7 @@ export default function Navbar() {
                 )}
               </div>
             ) : (
-              <Link to="/login" className="btn btn-primary signin-btn">Sign In</Link>
+              <Link to="/login" state={authState(location)} className="btn btn-primary signin-btn">Sign In</Link>
             )}
           </div>
         </div>
@@ -188,7 +190,7 @@ export default function Navbar() {
           {user ? (
             <button className="mobile-link" onClick={handleLogout} style={{ textAlign: 'left', width: '100%', color: 'var(--error)' }}>Sign Out</button>
           ) : (
-            <NavLink to="/login" className="mobile-link" onClick={() => setMenuOpen(false)}>Sign In</NavLink>
+            <NavLink to="/login" state={authState(location)} className="mobile-link" onClick={() => setMenuOpen(false)}>Sign In</NavLink>
           )}
         </div>
       </header>
@@ -211,7 +213,7 @@ export default function Navbar() {
           </span>
           <span>Cart</span>
         </NavLink>
-        <NavLink to={user ? '/profile' : '/login'} className={({ isActive }) => `bottom-link${isActive ? ' active' : ''}`}>
+        <NavLink to={user ? '/profile' : '/login'} state={user ? undefined : authState(location)} className={({ isActive }) => `bottom-link${isActive ? ' active' : ''}`}>
           <FiUser size={20} /><span>Profile</span>
         </NavLink>
       </nav>

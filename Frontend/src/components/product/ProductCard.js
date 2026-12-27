@@ -1,5 +1,6 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import useRequireSignIn from '../../hooks/useRequireSignIn';
 import { FiHeart, FiShoppingBag, FiStar } from 'react-icons/fi';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
@@ -9,12 +10,14 @@ import './ProductCard.css';
 
 export default function ProductCard({ product }) {
   const { user } = useAuth();
-  const { addToCart } = useCart();
+  const { addToCart, prepareBuyNow } = useCart();
+  const navigate = useNavigate();
+  const requireSignIn = useRequireSignIn();
   const isWishlisted = user?.wishlist?.includes(product._id);
 
   const handleAddToCart = async (e) => {
     e.preventDefault();
-    if (!user) { toast.error('Please sign in to add items to cart'); return; }
+    if (!requireSignIn()) return;
     try {
       await addToCart(product._id, 1);
       toast.success('Added to cart!');
@@ -25,12 +28,23 @@ export default function ProductCard({ product }) {
 
   const handleWishlist = async (e) => {
     e.preventDefault();
-    if (!user) { toast.error('Please sign in'); return; }
+    if (!requireSignIn()) return;
     try {
       await api.put(`/auth/wishlist/${product._id}`);
       toast.success(isWishlisted ? 'Removed from wishlist' : 'Added to wishlist');
     } catch {
       toast.error('Failed to update wishlist');
+    }
+  };
+
+  const handleBuyNow = async (e) => {
+    e.preventDefault();
+    if (!requireSignIn()) return;
+    try {
+      await prepareBuyNow(product._id, 1);
+      navigate('/checkout');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not start checkout');
     }
   };
 
@@ -55,8 +69,11 @@ export default function ProductCard({ product }) {
         <button className="card-wishlist-btn" onClick={handleWishlist} title="Wishlist">
           <FiHeart size={16} fill={isWishlisted ? 'currentColor' : 'none'} />
         </button>
+        {product.stock !== 0 && (
+          <button className="card-buy-bar" onClick={handleBuyNow}>Buy Now</button>
+        )}
         <button
-          className="card-cart-bar"
+          className={`card-cart-bar${product.stock !== 0 ? ' half' : ''}`}
           onClick={handleAddToCart}
           disabled={product.stock === 0}
         >

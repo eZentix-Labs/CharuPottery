@@ -4,7 +4,7 @@ const Banner = require('../models/Banner');
 const SiteContent = require('../models/SiteContent');
 const Coupon = require('../models/Coupon');
 const ApiError = require('../utils/ApiError');
-const { storeLocal } = require('../services/mediaStorage');
+const { storeMedia } = require('../services/mediaStorage');
 const { audit } = require('../services/audit');
 
 // ─── validation helpers ───────────────────────────────────────────────────
@@ -126,7 +126,7 @@ exports.updateBrand = asyncHandler(async (req, res) => {
 // @route POST /api/v1/content/media  (admin) — upload a content image (founder photo, banner)
 exports.uploadContentImage = asyncHandler(async (req, res) => {
   if (!req.file) throw new ApiError('Please attach an image.', 400);
-  const stored = storeLocal(req.file.buffer, { folder: 'content', allow: ['image'], prefix: 'content' });
+  const stored = await storeMedia(req.file.buffer, { folder: 'content', allow: ['image'], prefix: 'content' });
   res.status(201).json({ success: true, data: { url: stored.url, public_id: stored.public_id } });
 });
 

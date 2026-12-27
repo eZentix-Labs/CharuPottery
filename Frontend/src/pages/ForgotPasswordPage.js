@@ -50,7 +50,7 @@ export default function ForgotPasswordPage() {
             </button>
           </form>
         )}
-        <p className="auth-switch"><Link to="/login">Back to Sign In</Link></p>
+        <p className="auth-switch"><Link to="/login/email">Back to Sign In</Link></p>
       </div>
     </div>
   );

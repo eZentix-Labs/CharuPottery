@@ -1,4 +1,4 @@
-const { storeLocal } = require('../services/mediaStorage');
+const { storeAll } = require('../services/mediaStorage');
 
 /**
  * Normalizes the admin product form (multipart/form-data) into a
@@ -11,7 +11,7 @@ const { storeLocal } = require('../services/mediaStorage');
  */
 const SAFE_URL = /^(\/uploads\/|https:\/\/)/;
 
-const parseProductForm = (req, res, next) => {
+const parseProductForm = async (req, res, next) => {
   try {
     const body = {};
     for (const [key, raw] of Object.entries(req.body || {})) {
@@ -43,8 +43,7 @@ const parseProductForm = (req, res, next) => {
 
     if (req.files && req.files.length) {
       images = images || [];
-      for (const file of req.files) {
-        const stored = storeLocal(file.buffer, { folder: 'products', allow: ['image'], prefix: 'product' });
+      for (const stored of await storeAll(req.files, { folder: 'products', allow: ['image'], prefix: 'product' })) {
         images.push({ url: stored.url, public_id: stored.public_id, altText: String(body.name || 'Product image').slice(0, 150) });
       }
     }

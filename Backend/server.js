@@ -7,6 +7,7 @@ const { createApp } = require('./app');
 const { startReservationSweeper } = require('./services/reservationSweeper');
 const { transactionsSupported } = require('./utils/withTransaction');
 const logger = require('./utils/logger');
+const { cloudinaryConfigured } = require('./services/mediaStorage');
 
 const REQUIRED_ENV = ['MONGO_URI', 'JWT_SECRET', 'JWT_REFRESH_SECRET'];
 
@@ -21,6 +22,14 @@ async function main() {
   if (!(await transactionsSupported())) {
     logger.error('db.transactions_unavailable', {
       msg: 'MongoDB is not a replica set. Checkout, cancellation, refunds and stock changes will return 503 until it is.',
+    });
+  }
+
+  if (!cloudinaryConfigured()) {
+    logger.warn('media.cloudinary_not_configured', {
+      msg: process.env.NODE_ENV === 'production'
+        ? 'Uploads will be refused until CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET are set.'
+        : 'Uploads are saved to the local disk (development only).',
     });
   }
 

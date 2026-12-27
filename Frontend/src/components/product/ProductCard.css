@@ -68,6 +68,24 @@
 .card-cart-bar:hover { background: var(--clay); }
 .card-cart-bar:disabled { background: rgba(110, 90, 72, .85); cursor: not-allowed; }
 
+/* Buy Now shares the bar with Add to Cart */
+.card-cart-bar.half { right: 50%; }
+.card-buy-bar {
+  position: absolute; left: 50%; right: 0; bottom: 0;
+  display: flex; align-items: center; justify-content: center;
+  padding: 12px 6px;
+  background: var(--clay);
+  color: #fff;
+  font-size: 11px; font-weight: 700;
+  letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap;
+  transform: translateY(100%);
+  transition: transform var(--transition), filter var(--transition);
+  z-index: 2;
+}
+.card-cart-bar.half { font-size: 11px; letter-spacing: 0.04em; white-space: nowrap; }
+.product-card:hover .card-buy-bar { transform: none; }
+.card-buy-bar:hover { filter: brightness(1.1); }
+
 .product-card-body { padding: 18px; }
 .product-card-category {
   font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase;

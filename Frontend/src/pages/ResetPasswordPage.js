@@ -18,7 +18,7 @@ export default function ResetPasswordPage() {
     try {
       await api.put(`/auth/reset-password/${token}`, { password: form.password });
       toast.success('Password reset! Please sign in.');
-      navigate('/login');
+      navigate('/login/email');
     } catch (err) {
       toast.error(err.response?.data?.message || 'Reset failed. Link may be expired.');
     } finally {
@@ -47,7 +47,7 @@ export default function ResetPasswordPage() {
             {loading ? 'Resetting…' : 'Set New Password'}
           </button>
         </form>
-        <p className="auth-switch"><Link to="/login">Back to Sign In</Link></p>
+        <p className="auth-switch"><Link to="/login/email">Back to Sign In</Link></p>
       </div>
     </div>
   );

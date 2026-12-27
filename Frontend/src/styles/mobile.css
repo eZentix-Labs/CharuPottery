@@ -371,6 +371,15 @@
   .card-cart-bar svg { width: 16px; height: 16px; }
   .card-cart-bar:active { background: var(--clay); transform: scale(.9); }
   .card-cart-bar:disabled { display: none; }
+  .card-cart-bar.half { right: 8px; font-size: 0; letter-spacing: 0; }
+
+  .card-buy-bar {
+    left: auto; right: 52px; bottom: 8px;
+    height: 38px; padding: 0 12px; border-radius: 19px;
+    transform: none;
+    box-shadow: 0 6px 14px rgba(42, 27, 16, .25);
+  }
+  .card-buy-bar:active { transform: scale(.95); }
 
   .btn:active, .hp-btn:active { transform: scale(.97); }
 }

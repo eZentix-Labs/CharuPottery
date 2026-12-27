@@ -1,5 +1,6 @@
 import React, { Suspense, lazy } from "react";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { returnPath } from "./utils/authRedirect";
 import { Toaster } from "react-hot-toast";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { CartProvider } from "./context/CartContext";
@@ -11,6 +12,7 @@ import HomePage from "./pages/HomePage";
 import ProductsPage from "./pages/ProductsPage";
 import ProductDetailPage from "./pages/ProductDetailPage";
 import LoginPage from "./pages/LoginPage";
+import EmailLoginPage from "./pages/EmailLoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
@@ -51,14 +53,17 @@ const Loader = () => (
 
 function PrivateRoute({ children }) {
   const { user, loading } = useAuth();
+  const location = useLocation();
   if (loading) return <Loader />;
-  return user ? children : <Navigate to="/login" replace />;
+  return user ? children : <Navigate to="/login" replace state={{ from: location }} />;
 }
 
 function GuestRoute({ children }) {
   const { user, loading } = useAuth();
+  const location = useLocation();
   if (loading) return <Loader />;
-  return !user ? children : <Navigate to="/" replace />;
+  // Also runs the moment sign-in succeeds, so it must go back to the previous page.
+  return !user ? children : <Navigate to={returnPath(location)} replace />;
 }
 
 function ExternalAdminRedirect() {
@@ -80,6 +85,15 @@ function StorefrontRoutes() {
         element={
           <GuestRoute>
             <LoginPage />
+          </GuestRoute>
+        }
+      />
+      {/* Not linked from the menus: for accounts created with an email password. */}
+      <Route
+        path="/login/email"
+        element={
+          <GuestRoute>
+            <EmailLoginPage />
           </GuestRoute>
         }
       />

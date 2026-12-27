@@ -27,7 +27,7 @@ export default function CheckoutPage() {
 
   const defaultAddr = user?.addresses?.find((a) => a.isDefault) || user?.addresses?.[0];
   const [address, setAddress] = useState({
-    fullName: user?.name || '',
+    fullName: user?.name && user.name !== 'Charu Customer' ? user.name : '',
     street: defaultAddr?.street || '',
     city: defaultAddr?.city || '',
     state: defaultAddr?.state || '',

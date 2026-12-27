@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
+import useRequireSignIn from '../hooks/useRequireSignIn';
+import { authState } from '../utils/authRedirect';
 import api from '../api/axios';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
@@ -10,7 +12,10 @@ import './ProductDetailPage.css';
 
 export default function ProductDetailPage() {
   const { slug } = useParams();
-  const { addToCart } = useCart();
+  const { addToCart, prepareBuyNow } = useCart();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const requireSignIn = useRequireSignIn();
   const { user } = useAuth();
   const [product, setProduct] = useState(null);
   const [related, setRelated] = useState([]);
@@ -47,7 +52,7 @@ export default function ProductDetailPage() {
   }, [slug, user]);
 
   const handleAddToCart = async () => {
-    if (!user) { toast.error('Please sign in'); return; }
+    if (!requireSignIn()) return;
     try {
       await addToCart(product._id, qty);
       toast.success('Added to cart!');
@@ -56,8 +61,18 @@ export default function ProductDetailPage() {
     }
   };
 
+  const handleBuyNow = async () => {
+    if (!requireSignIn()) return;
+    try {
+      await prepareBuyNow(product._id, qty);
+      navigate('/checkout');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not start checkout');
+    }
+  };
+
   const handleWishlist = async () => {
-    if (!user) { toast.error('Please sign in'); return; }
+    if (!requireSignIn()) return;
     try {
       await api.put(`/auth/wishlist/${product._id}`);
       toast.success('Wishlist updated!');
@@ -66,7 +81,7 @@ export default function ProductDetailPage() {
 
   const handleReviewSubmit = async (e) => {
     e.preventDefault();
-    if (!user) { toast.error('Please sign in to leave a review'); return; }
+    if (!requireSignIn()) return;
     setReviewSubmitting(true);
     try {
       const fd = new FormData();
@@ -198,6 +213,7 @@ export default function ProductDetailPage() {
                 <button className="btn btn-primary add-cart-btn" onClick={handleAddToCart}>
                   <FiShoppingBag size={16} /> Add to Cart
                 </button>
+                <button className="btn buy-now-btn" onClick={handleBuyNow}>Buy Now</button>
                 <button className="btn btn-outline wishlist-btn" onClick={handleWishlist}>
                   <FiHeart size={16} />
                 </button>
@@ -280,7 +296,7 @@ export default function ProductDetailPage() {
                   {(myReview.status === 'approved' || !myReview.status) && 'You have reviewed this piece. Thank you!'}
                 </p>
               )}
-              {!user && <p className="review-pending-note"><Link to="/login">Sign in</Link> to write a review.</p>}
+              {!user && <p className="review-pending-note"><Link to="/login" state={authState(location)}>Sign in</Link> to write a review.</p>}
               {user && !myReview && (
                 <form onSubmit={handleReviewSubmit} className="review-form">
                   <h4 className="review-form-title">Leave a Review</h4>
@@ -359,9 +375,12 @@ export default function ProductDetailPage() {
             <span>₹{finalPrice.toLocaleString('en-IN')}</span>
             {hasDiscount && <s>₹{product.price.toLocaleString('en-IN')}</s>}
           </div>
-          <button className="btn btn-primary" onClick={handleAddToCart}>
-            <FiShoppingBag size={15} /> Add to Cart
-          </button>
+          <div className="mobile-buy-actions">
+            <button className="btn btn-primary" onClick={handleAddToCart}>
+              <FiShoppingBag size={15} /> Add to Cart
+            </button>
+            <button className="btn buy-now-btn" onClick={handleBuyNow}>Buy Now</button>
+          </div>
         </div>
       )}
     </div>

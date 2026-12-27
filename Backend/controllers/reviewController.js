@@ -5,7 +5,7 @@ const Product = require('../models/Product');
 const Order = require('../models/Order');
 const ApiError = require('../utils/ApiError');
 const { paginate } = require('../utils/pagination');
-const { storeLocal } = require('../services/mediaStorage');
+const { storeAll } = require('../services/mediaStorage');
 const { audit } = require('../services/audit');
 
 /**
@@ -19,11 +19,8 @@ const { audit } = require('../services/audit');
 const MAX_IMAGE = 5 * 1024 * 1024;
 const MAX_VIDEO = 25 * 1024 * 1024;
 
-function storeMedia(files) {
-  return (files || []).slice(0, 4).map((f) => {
-    const s = storeLocal(f.buffer, { folder: 'reviews', allow: ['image', 'video'], maxImageBytes: MAX_IMAGE, maxVideoBytes: MAX_VIDEO, prefix: 'review' });
-    return { url: s.url, public_id: s.public_id, kind: s.kind, mime: s.mime, size: s.size };
-  });
+function storeReviewMedia(files) {
+  return storeAll((files || []).slice(0, 4), { folder: 'reviews', allow: ['image', 'video'], maxImageBytes: MAX_IMAGE, maxVideoBytes: MAX_VIDEO, prefix: 'review' });
 }
 
 // @route GET /api/v1/products/:productId/reviews  (public: approved only)
@@ -59,7 +56,7 @@ exports.createReview = asyncHandler(async (req, res) => {
   if (alreadyReviewed) throw new ApiError('You have already reviewed this product.', 400);
 
   const hasPurchased = await Order.exists({ user: req.user._id, 'orderItems.product': productId, orderStatus: 'Delivered' });
-  const media = storeMedia(req.files);
+  const media = await storeReviewMedia(req.files);
 
   const review = await Review.create({
     product: productId,
